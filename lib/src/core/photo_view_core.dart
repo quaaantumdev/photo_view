@@ -15,6 +15,7 @@ import 'package:photo_view/src/core/photo_view_gesture_detector.dart';
 import 'package:photo_view/src/core/photo_view_hit_corners.dart';
 import 'package:photo_view/src/core/photo_view_mouse_region.dart';
 import 'package:photo_view/src/core/photo_view_scroll_handler.dart';
+import 'package:photo_view/src/photo_view_scale_state.dart';
 import 'package:photo_view/src/utils/photo_view_utils.dart';
 
 const _defaultDecoration = const BoxDecoration(
@@ -281,10 +282,34 @@ class PhotoViewCoreState extends State<PhotoViewCore>
       _attachedController = newAttachedController;
     }
 
-    if (widget.scaleBoundaries != cachedScaleBoundaries) {
-      markNeedsScaleRecalc = true;
-      cachedScaleBoundaries = widget.scaleBoundaries;
+    _takeScaleBoundaries();
+  }
+
+  /// Takes the scale boundaries of [widget] over. Where only the size of the
+  /// image changed, as when a version of the same picture with more pixels
+  /// replaces the one shown, a scale the person zoomed to is kept on screen:
+  /// it changes by the ratio of the two sizes, so the picture keeps its size
+  /// and place. A scale that comes from the boundaries is calculated anew.
+  void _takeScaleBoundaries() {
+    final previous = cachedScaleBoundaries;
+    final next = widget.scaleBoundaries;
+    if (next == previous) {
+      return;
     }
+    cachedScaleBoundaries = next;
+
+    final scale = controller.scale;
+    final scaleState = scaleStateController.scaleState;
+    final isScaleZoomedTo = scaleState.isScaleStateZooming ||
+        scaleState == PhotoViewScaleState.originalSize;
+    if (scale != null &&
+        isScaleZoomedTo &&
+        previous.differsOnlyInChildSize(next)) {
+      controller.setScaleInvisibly(
+          scale * previous.childSize.width / next.childSize.width);
+      return;
+    }
+    markNeedsScaleRecalc = true;
   }
 
   void animateOnScaleStateUpdate(double prevScale, double nextScale) {
@@ -316,10 +341,7 @@ class PhotoViewCoreState extends State<PhotoViewCore>
   @override
   Widget build(BuildContext context) {
     // Check if we need a recalc on the scale
-    if (widget.scaleBoundaries != cachedScaleBoundaries) {
-      markNeedsScaleRecalc = true;
-      cachedScaleBoundaries = widget.scaleBoundaries;
-    }
+    _takeScaleBoundaries();
 
     return StreamBuilder(
         stream: controller.outputStateStream,

@@ -87,6 +87,15 @@ class ScaleBoundaries {
     return _initialScale.clamp(minScale, maxScale);
   }
 
+  /// Whether [other] is the same as this but for [childSize], as when another
+  /// version of the same picture with more or fewer pixels replaces the one shown.
+  bool differsOnlyInChildSize(ScaleBoundaries other) =>
+      _minScale == other._minScale &&
+      _maxScale == other._maxScale &&
+      _initialScale == other._initialScale &&
+      outerSize == other.outerSize &&
+      childSize != other.childSize;
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
